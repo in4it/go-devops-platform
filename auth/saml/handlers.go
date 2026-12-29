@@ -3,7 +3,20 @@ package saml
 import (
 	"fmt"
 	"net/http"
+
+	"github.com/in4it/go-devops-platform/logging"
 )
+
+// INVALID_RESPONSE_ERROR is returned for every SAMLResponse that is rejected
+// while it's being validated. The reason is only logged: returning it would help
+// an attacker to decrypt captured assertions (GHSA-fhfr-6hpf-pcwh).
+const INVALID_RESPONSE_ERROR = "saml error: invalid saml response\n"
+
+// logSAMLError logs why a login was rejected. The error can contain text from
+// the (untrusted) request, so it's quoted to keep it on one line.
+func logSAMLError(providerID string, err error) {
+	logging.ErrorLog(fmt.Errorf("saml login rejected (provider %s): %q", providerID, err.Error()))
+}
 
 func (s *saml) samlHandler(w http.ResponseWriter, r *http.Request) {
 	providerID := r.PathValue("id")
@@ -23,8 +36,9 @@ func (s *saml) samlHandler(w http.ResponseWriter, r *http.Request) {
 
 	err = s.ensureSPLoaded(provider)
 	if err != nil {
+		logSAMLError(providerID, fmt.Errorf("invalid saml configuration: %s", err))
 		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(fmt.Sprintf("saml error: invalid saml configuration: %s\n", err)))
+		w.Write([]byte("saml error: invalid saml configuration\n"))
 		return
 	}
 	err = r.ParseForm()
@@ -54,8 +68,9 @@ func (s *saml) samlHandler(w http.ResponseWriter, r *http.Request) {
 
 	assertionInfo, err := sp.RetrieveAssertionInfo(r.FormValue("SAMLResponse"))
 	if err != nil {
+		logSAMLError(providerID, err)
 		w.WriteHeader(http.StatusForbidden)
-		w.Write([]byte(fmt.Sprintf("saml error: %s\n", err)))
+		w.Write([]byte(INVALID_RESPONSE_ERROR))
 		return
 	}
 
@@ -73,8 +88,9 @@ func (s *saml) samlHandler(w http.ResponseWriter, r *http.Request) {
 
 	sessionID, err := s.createSessionFromAssertion(providerID, assertionInfo)
 	if err != nil {
+		logSAMLError(providerID, err)
 		w.WriteHeader(http.StatusForbidden)
-		w.Write([]byte(fmt.Sprintf("saml error: %s\n", err)))
+		w.Write([]byte(INVALID_RESPONSE_ERROR))
 		return
 	}
 	w.Header().Add("Location", fmt.Sprintf("/callback/saml/%s?code=%s", providerID, sessionID))
