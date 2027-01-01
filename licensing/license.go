@@ -126,6 +126,13 @@ func GetLicenseKey(storage storage.ReadWriter, cloudType string) string {
 			return ""
 		}
 		return licenseKey
+	case "azure-byol":
+		licenseKey, err := getAzureLicenseKey(storage, client)
+		if err != nil {
+			logging.DebugLog(fmt.Errorf("getAzureLicenseKey error: %s", err))
+			return ""
+		}
+		return licenseKey
 	case "digitalocean":
 		licenseKey, err := getDigitalOceanLicenseKey(storage, client)
 		if err != nil {
@@ -149,6 +156,17 @@ func GetLicenseKey(storage storage.ReadWriter, cloudType string) string {
 		return licenseKey
 	}
 
+}
+
+// LicenseReference returns a reference to a license key that fits in Stripe's client_reference_id:
+// Stripe silently drops values of more than 200 characters, and license keys on a cloud provider
+// have 236. The webhook that processes the purchases finds the license key by this hash: keep it
+// in sync with LicenseReference in vpn-server-stripe-webhook.
+func LicenseReference(licenseKey string) string {
+	if licenseKey == "" {
+		return ""
+	}
+	return fmt.Sprintf("sha256_%x", sha256.Sum256([]byte(licenseKey)))
 }
 
 func generateLicenseKey(key string, identifier string) string {

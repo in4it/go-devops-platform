@@ -18,6 +18,7 @@ func (c *Context) licenseHandler(w http.ResponseWriter, r *http.Request) {
 
 	if r.PathValue("action") == "get-more" {
 		licenseResponse.Key = licensing.GetLicenseKey(c.Storage.Client, c.CloudType)
+		licenseResponse.Reference = licensing.LicenseReference(licenseResponse.Key)
 	}
 
 	out, err := json.Marshal(licenseResponse)
