@@ -122,6 +122,7 @@ type LicenseResponse struct {
 	CurrentUserCount int    `json:"currentUserCount,omitempty"`
 	CloudType        string `json:"cloudType"`
 	Key              string `json:"key,omitempty"`
+	Reference        string `json:"reference,omitempty"` // of the key, to buy licenses (see licensing.LicenseReference)
 }
 
 type JwtHeader struct {
